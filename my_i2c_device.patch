@@ -1,0 +1,40 @@
+diff --git a/hw/i2c/meson.build b/hw/i2c/meson.build
+index b58bc16..f3fd49f 100644
+--- a/hw/i2c/meson.build
++++ b/hw/i2c/meson.build
+@@ -17,4 +17,5 @@ i2c_ss.add(when: 'CONFIG_OMAP', if_true: files('omap_i2c.c'))
+ i2c_ss.add(when: 'CONFIG_PPC4XX', if_true: files('ppc4xx_i2c.c'))
+ i2c_ss.add(when: 'CONFIG_PCA954X', if_true: files('i2c_mux_pca954x.c'))
+ i2c_ss.add(when: 'CONFIG_PMBUS', if_true: files('pmbus_device.c'))
++i2c_ss.add(when: 'CONFIG_I2C', if_true: files('my_device.c'))
+ system_ss.add_all(when: 'CONFIG_I2C', if_true: i2c_ss)
+diff --git a/hw/i386/pc_piix.c b/hw/i386/pc_piix.c
+index eace854..05f813e 100644
+--- a/hw/i386/pc_piix.c
++++ b/hw/i386/pc_piix.c
+@@ -377,6 +377,7 @@ static void pc_init1(MachineState *machine,
+         pcms->smbus = I2C_BUS(qdev_get_child_bus(DEVICE(piix4_pm), "i2c"));
+         /* TODO: Populate SPD eeprom data.  */
+         smbus_eeprom_init(pcms->smbus, 8, NULL, 0);
++        i2c_slave_create_simple(pcms->smbus, "my-i2c-device", 0x42);
+ 
+         object_property_add_link(OBJECT(machine), PC_MACHINE_ACPI_DEVICE_PROP,
+                                  TYPE_HOTPLUG_HANDLER,
+diff --git a/hw/i386/pc_q35.c b/hw/i386/pc_q35.c
+index 4f3e541..d62f03a 100644
+--- a/hw/i386/pc_q35.c
++++ b/hw/i386/pc_q35.c
+@@ -334,6 +334,7 @@ static void pc_q35_init(MachineState *machine)
+         pcms->smbus = I2C_BUS(qdev_get_child_bus(DEVICE(smb), "i2c"));
+ 
+         smbus_eeprom_init(pcms->smbus, 8, NULL, 0);
++        i2c_slave_create_simple(pcms->smbus, "my-i2c-device", 0x42);
+     }
+ 
+     pc_cmos_init(pcms, idebus[0], idebus[1], rtc_state);
+diff --git a/roms/edk2 b/roms/edk2
+--- a/roms/edk2
++++ b/roms/edk2
+@@ -1 +1 @@
+-Subproject commit 819cfc6b42a68790a23509e4fcc58ceb70e1965e
++Subproject commit 819cfc6b42a68790a23509e4fcc58ceb70e1965e-dirty
