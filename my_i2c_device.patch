@@ -8,6 +8,104 @@ index b58bc16..f3fd49f 100644
  i2c_ss.add(when: 'CONFIG_PMBUS', if_true: files('pmbus_device.c'))
 +i2c_ss.add(when: 'CONFIG_I2C', if_true: files('my_device.c'))
  system_ss.add_all(when: 'CONFIG_I2C', if_true: i2c_ss)
+diff --git a/hw/i2c/my_device.c b/hw/i2c/my_device.c
+new file mode 100644
+index 0000000..eedff1a
+--- /dev/null
++++ b/hw/i2c/my_device.c
+@@ -0,0 +1,92 @@
++#include "qemu/osdep.h"
++#include "hw/i2c/i2c.h"
++#include "qom/object.h"
++#include "qemu/log.h"
++#include "hw/qdev-properties.h"
++#include "qapi/visitor.h"
++
++#define MY_DEVICE_DEBUG 1
++
++#if MY_DEVICE_DEBUG
++#define DPRINTF(fmt, ...) \
++    fprintf(stderr, "\033[36m[my-i2c] %s:%d: " fmt "\033[0m\n", \
++            __func__, __LINE__, ##__VA_ARGS__)
++#else
++#define DPRINTF(fmt, ...) \
++    qemu_log_mask(LOG_UNIMP, "[my-i2c] %s: " fmt "\n", \
++                  __func__, ##__VA_ARGS__)
++#endif
++
++typedef struct MyDeviceState {
++    I2CSlave parent_obj;
++    uint8_t reg;
++} MyDeviceState;
++
++#define TYPE_MY_DEVICE "my-i2c-device"
++OBJECT_DECLARE_SIMPLE_TYPE(MyDeviceState, MY_DEVICE)
++
++static int my_device_send(I2CSlave *s, uint8_t data) {
++    MyDeviceState *dev = MY_DEVICE(s);
++    DPRINTF("WRITE 0x%02x -> reg (was 0x%02x)", data, dev->reg);
++    dev->reg = data;
++    return 0;
++}
++
++static uint8_t my_device_recv(I2CSlave *s) {
++    MyDeviceState *dev = MY_DEVICE(s);
++    DPRINTF("READ reg -> 0x%02x", dev->reg);
++    return dev->reg;
++}
++
++static int my_device_event(I2CSlave *s, enum i2c_event event) {
++    DPRINTF("event %d", event);
++    return 0;
++}
++
++static void my_device_get_reg(Object *obj, Visitor *v, const char *name,
++                               void *opaque, Error **errp)
++{
++    MyDeviceState *dev = MY_DEVICE(obj);
++    uint8_t val = dev->reg;
++    visit_type_uint8(v, name, &val, errp);
++}
++
++static void my_device_set_reg(Object *obj, Visitor *v, const char *name,
++                               void *opaque, Error **errp)
++{
++    MyDeviceState *dev = MY_DEVICE(obj);
++    uint8_t val;
++    if (!visit_type_uint8(v, name, &val, errp)) {
++        return;
++    }
++    dev->reg = val;
++    DPRINTF("QOM set reg = 0x%02x", val);
++}
++
++static void my_device_instance_init(Object *obj) {
++    object_property_add(obj, "reg", "uint8",
++                        my_device_get_reg,
++                        my_device_set_reg,
++                        NULL, NULL);
++}
++
++static void my_device_class_init(ObjectClass *klass, void *data) {
++    I2CSlaveClass *k = I2C_SLAVE_CLASS(klass);
++    k->send  = my_device_send;
++    k->recv  = my_device_recv;
++    k->event = my_device_event;
++}
++
++static const TypeInfo my_device_info = {
++    .name          = TYPE_MY_DEVICE,
++    .parent        = TYPE_I2C_SLAVE,
++    .instance_size = sizeof(MyDeviceState),
++    .instance_init = my_device_instance_init,
++    .class_init    = my_device_class_init,
++};
++
++static void my_device_register(void) {
++    type_register_static(&my_device_info);
++}
++
++type_init(my_device_register)
 diff --git a/hw/i386/pc_piix.c b/hw/i386/pc_piix.c
 index eace854..05f813e 100644
 --- a/hw/i386/pc_piix.c
