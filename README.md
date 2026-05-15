@@ -222,50 +222,13 @@ i2c_slave_create_simple(pcms->smbus, "my-i2c-device", 0x42);
 
 Загрузка драйверов и сканирование шины:
 
-```
-localhost:~# modprobe i2c-piix4
-localhost:~# modprobe i2c-dev
-localhost:~# i2cdetect -l
-i2c-0   smbus   SMBus PIIX4 adapter at 0700   SMBus adapter
-
-localhost:~# i2cdetect -y 0
-     0  1  2  3  4  5  6  7  8  9  a  b  c  d  e  f
-00:                         -- -- -- -- -- -- -- -- 
-10: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
-20: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
-30: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
-40: -- -- [my-i2c] my_device_event:42: event 1
-[my-i2c] my_device_event:42: event 3
-42 -- -- -- -- -- -- -- -- -- -- -- -- --
-50: 50 51 52 53 54 55 56 57 -- -- -- -- -- -- -- -- 
-60: -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
-70: -- -- -- -- -- -- -- --
-```
+![Вывод i2cdetect](images/i2cdetect.png)
 
 Устройство обнаружено на адресе `0x42`. В момент сканирования видны отладочные сообщения DPRINTF — события START (event 1) и STOP (event 3) I2C транзакции. Адреса `0x50–0x57` — стандартные smbus-eeprom QEMU.
 
 ### i2cget и i2cset — чтение и запись регистра
 
-```
-localhost:~# i2cget -y 0 0x42
-[my-i2c] my_device_event:42: event 0
-[my-i2c] my_device_recv:37: READ reg -> 0x00
-[my-i2c] my_device_event:42: event 4
-[my-i2c] my_device_event:42: event 3
-0x00
-
-localhost:~# i2cset -y 0 0x42 0xAB
-[my-i2c] my_device_event:42: event 1
-[my-i2c] my_device_send:30: WRITE 0xab -> reg (was 0x00)
-[my-i2c] my_device_event:42: event 3
-
-localhost:~# i2cget -y 0 0x42
-[my-i2c] my_device_event:42: event 0
-[my-i2c] my_device_recv:37: READ reg -> 0xab
-[my-i2c] my_device_event:42: event 4
-[my-i2c] my_device_event:42: event 3
-0xab
-```
+![Вывод i2cset & get](images/i2cget.png)
 
 Запись `0xAB` через `i2cset` вызвала `my_device_send()`, регистр сохранил значение. Последующий `i2cget` вернул `0xab` — запись и чтение работают корректно.
 
@@ -275,22 +238,10 @@ localhost:~# i2cget -y 0 0x42
 
 Демонстрация мониторинга в реальном времени. В процессе работы скрипта в Alpine выполнялись команды `i2cset` для изменения значения регистра:
 
-```
-Мониторинг регистра my-i2c-device (Ctrl+C для остановки)
-----------------------------------------
-[16:14:01] reg = 0x00 (0)
-[16:14:02] reg = 0x00 (0)
-[16:14:03] reg = 0x00 (0)
-# --- в Alpine выполнено: i2cset -y 0 0x42 0xAB ---
-[16:14:04] reg = 0xab (171)
-[16:14:05] reg = 0xab (171)
-[16:14:06] reg = 0xab (171)
-# --- в Alpine выполнено: i2cset -y 0 0x42 0xFF ---
-[16:14:07] reg = 0xff (255)
-[16:14:08] reg = 0xff (255)
-```
+![Вывод python](images/python.png)
 
-Скрипт немедленно отражает изменения регистра — задержка не более 1 секунды (интервал опроса). Это подтверждает корректную работу цепочки: Linux-гость → I2C-шина → `my_device_send()` → `reg` → QOM-свойство → QMP → Python.
+Скрипт отражает изменения регистра c задержкой не более 1 секунды (интервал опроса).   
+Это подтверждает корректную работу цепочки: Linux-гость -> I2C-шина -> `my_device_send()` -> `reg` -> QOM-свойство -> QMP -> Python.
 
 ---
 
